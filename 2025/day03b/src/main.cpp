@@ -1,8 +1,6 @@
 #include <iostream>
 #include <fstream>
 #include <string>
-#include <vector>
-#include <algorithm>
 #include <stack>
 
 /**
@@ -38,8 +36,6 @@ class BatteryBank {
          * @param content String of digits representing battery joltages
          */
         BatteryBank(const std::string battery_digits): battery_digits(battery_digits) {}
-
-        
 
         /**
          * Computes the maximum 12-digit joltage that can be formed by turning on exactly 12 cells
