@@ -42,6 +42,10 @@ private:
         return std::make_pair(std::stol(ranges_to_return[0]), std::stol(ranges_to_return[1]));
     }
 
+    bool operator==(const Range& other) const {
+        return lower_range == other.lower_range && upper_range == other.upper_range;
+    }
+
 public:
     
     /**
@@ -61,13 +65,8 @@ public:
         upper_range = parsed_range.second;
     }
 
-    long get_lower_range() {
-        return lower_range;
-    }
-
-    long get_upper_range() {
-        return upper_range;
-    }
+    long get_lower_range() const { return lower_range; }
+    long get_upper_range() const { return upper_range; }
 
     /**
      * @brief Checks if a value is within the range
@@ -88,27 +87,25 @@ public:
      * @return true if the ranges intersect, false otherwise
      */
     bool do_ranges_intersect(Range range) {
-        if ((lower_range >= range.get_lower_range() && upper_range >= range.get_upper_range()) || 
-            (lower_range <= range.get_lower_range() && upper_range <= range.get_upper_range()) || 
-            (lower_range <= range.get_lower_range() && upper_range >= range.get_upper_range()) || 
-            (lower_range >= range.get_lower_range() && upper_range <= range.get_upper_range())) {
-                return true;
-        }
-        return false;
+        return (
+            (lower_range >= range.lower_range && lower_range <= range.upper_range && upper_range >= range.upper_range) || 
+            (lower_range <= range.lower_range && upper_range >= range.lower_range && upper_range <= range.upper_range) || 
+            (lower_range <= range.lower_range && upper_range >= range.upper_range) || 
+            (lower_range >= range.lower_range && upper_range <= range.upper_range)
+        );
     }
 };
 
 
 /**
- * @brief Reads the ingredient database and counts fresh ingredients.
- * The input file format:
- * 1. Lines of fresh ingredient ID ranges (e.g., "3-5")
- * 2. A blank line
- * 3. Lines of available ingredient IDs
+ * @brief Computes the total number of fresh ingredient IDs by reading an input file containing inclusive ingredient ID ranges. 
+ *  The ranges may overlap. All overlapping ranges are merged, and the total number of unique ingredient IDs covered by 
+ *   the merged ranges is returned.
+ * The second section of the input file (available ingredient IDs) is  intentionally ignored, as required by the instructions.
  * @param pathToFile Path to the input file
- * @return The number of available ingredients that are fresh
+ * @return The number of unique ingredient IDs considered fresh
  */
-long get_available_ingredients(const std::string &pathToFile)
+long count_fresh_ingredient_id_coverage(const std::string &pathToFile)
 {
     std::ifstream file(pathToFile);
     if (!file.is_open()) {
@@ -116,7 +113,7 @@ long get_available_ingredients(const std::string &pathToFile)
         return 1;
     }
 
-    long available_ingredients = 0;
+    long unique_fresh_ingredient_ids = 0;
 
     std::string line;
     std::vector<Range> ranges;
@@ -128,13 +125,33 @@ long get_available_ingredients(const std::string &pathToFile)
 
     file.close();
 
-    for (Range &range : ranges) {
-        range.
+    bool merged = true;
+    while (merged) {
+        merged = false;
+        for (std::size_t outer_range = 0; outer_range < ranges.size(); ++outer_range) {
+            for (std::size_t inner_range = 0; inner_range < ranges.size(); ++inner_range) {
+                if (outer_range != inner_range && ranges[outer_range].do_ranges_intersect(ranges[inner_range])) {
+                    long new_lower = std::min(ranges[outer_range].get_lower_range(), ranges[inner_range].get_lower_range());
+                    long new_upper = std::max(ranges[outer_range].get_upper_range(), ranges[inner_range].get_upper_range());
+                    
+                    ranges[outer_range] = Range(new_lower, new_upper);
+                    ranges.erase(ranges.begin() + inner_range);
+                    
+                    merged = true;
+                    break;
+                }
+            }
+            if (merged) {
+                break;
+            }
+        }
     }
 
+    for (const Range &range : ranges) {
+        unique_fresh_ingredient_ids += (range.get_upper_range() - range.get_lower_range() + 1);
+    }
 
-
-    return available_ingredients;
+    return unique_fresh_ingredient_ids;
 }
 
 /**
@@ -147,7 +164,7 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    const long available_ingredients = get_available_ingredients(argv[1]);
-    std::cout<<"There are "<<available_ingredients<<" available ingredients\n";
+    const long fresh_ingredient_coverage = count_fresh_ingredient_id_coverage(argv[1]);
+    std::cout<<"There are "<<fresh_ingredient_coverage<<" available fresh ingredient ids in all ranges\n";
     return 0;
 }
